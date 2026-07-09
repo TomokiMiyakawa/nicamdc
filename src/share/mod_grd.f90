@@ -797,10 +797,10 @@ contains
 
     if ( io_mode == 'ADVANCED' ) then
 
-       if ( topo_basename /= 'NONE' ) then
+       if ( topo_basename /= 'NONE' .and. topo_basename /= '' ) then
           call FIO_input(GRD_zs(:,:,:,GRD_ZSFC),topo_basename,  'topo'       ,'ZSSFC1',1,1,1)
        endif
-       if ( toposd_basename /= 'NONE' ) then
+       if ( toposd_basename /= 'NONE' .and. toposd_basename /= '' ) then
           call FIO_input(GRD_zs(:,:,:,GRD_ZSD ),toposd_basename,'topo_stddev','ZSSFC1',1,1,1)
        endif
 
