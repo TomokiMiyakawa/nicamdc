@@ -131,6 +131,15 @@ SUBROUTINE KESSLER(theta, qv, qc, qr, rho, pk, dt, z, nz, precl)
 
   ! Number of subcycles
   rainsplit = ceiling(dt / dt_max)
+
+  ! Robustness guard: a pathological/undefined column (rho<=0 -> velqr=Inf,
+  ! or dz<=0) collapses dt_max and makes rainsplit overflow to INT_MAX,
+  ! turning the subcycle loop into a ~2e9-iteration hang. Bail out instead.
+  if ( .not. (dt_max > 0.d0) .or. rainsplit > 100000 .or. rainsplit < 1 ) then
+    precl = 0.d0
+    return
+  end if
+
   dt0 = dt / real(rainsplit,8)
 
   ! Subcycle through rain process
