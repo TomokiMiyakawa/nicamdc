@@ -1,0 +1,82 @@
+#
+# ------ FOR Miyabi (GH200, Grace ARM) & NVIDIA HPC SDK & HPC-X MPI -----
+#
+# CPU build (nvfortran/mpifort, no OpenACC). Set ENABLE_OPENACC=T later for
+# the Hopper GPU build (Phase 2). Notes for aarch64 / nvfortran 25.x:
+#   - drop -m64 / -mcmodel=medium (x86-only; harmless-to-broken on ARM)
+#   - -fast is the standard NICAM optimization set; if the compiler ICEs,
+#     fall back to -O1 (known nvfortran 25.9 issue on some sources).
+#
+FFLAGS_FAST  = -Mpreprocess -fast                     \
+               -Mbyteswapio                           \
+               -Mflushz -Mfprelaxed -Mfpapprox -Kieee \
+               -Mvect=assoc
+
+FFLAGS_DEBUG = -Mpreprocess -O0       \
+               -Mbyteswapio -Mneginfo \
+               -Mflushz -Ktrap=fp     \
+               -Mbounds -Mstandard    \
+               -g -traceback
+
+# Strict IEEE math, no aggressive fast-math approximations (-Mfpapprox/-Mfprelaxed),
+# no -fast, no assoc vectorization. Tests whether fast-math is behind an anomaly.
+FFLAGS_STRICT = -Mpreprocess -O1        \
+                -Mbyteswapio            \
+                -Mflushz -Kieee
+
+# RECOMMENDED for DCMIP moist/Kessler runs: full -fast optimization but IEEE-accurate
+# transcendentals. -Mfprelaxed (relaxed exp/pow) was ROOT-CAUSED to break the in-model
+# Kessler saturation adjustment -> zero condensation at marginally-supersaturated cold
+# cells -> no rain / no TC intensification. -Mfpapprox (approx div/sqrt) is harmless for
+# Kessler but dropped too for a trustworthy moist reference. Speed ~unchanged vs -fast.
+FFLAGS_MOIST = -Mpreprocess -fast     \
+               -Mbyteswapio           \
+               -Mflushz -Kieee -Mvect=assoc \
+               -Mnofprelaxed -Mnofpapprox
+
+FC     = mpifort
+FFLAGS = $(FFLAGS_MOIST)
+#FFLAGS = $(FFLAGS_STRICT)
+#FFLAGS = $(FFLAGS_FAST)       # <- ORIGINAL: -Mfprelaxed here BREAKS moist Kessler
+#FFLAGS = $(FFLAGS_DEBUG)
+
+CFLAGS_FAST  = -fast
+CFLAGS_DEBUG = -O0
+
+CC     = mpicc
+CFLAGS = $(CFLAGS_FAST)
+#CFLAGS = $(CFLAGS_DEBUG)
+
+##### Special Options #####
+
+ifeq ($(ENABLE_OPENMP),T)
+	FFLAGS += -mp
+endif
+
+ifeq ($(ENABLE_OPENACC),T)
+	# Miyabi-G = GH200 (Hopper H100) -> cc90
+	FFLAGS += -acc -gpu=cc90,maxregcount:128 -Minfo=accel
+endif
+
+ifeq ($(ENABLE_NETCDF),T)
+	FFLAGS      += $(shell nf-config --fflags)
+	CFLAGS      += $(shell nc-config --cflags)
+	NETCDF_LIBS ?= $(shell nf-config --flibs) $(shell nc-config --libs)
+endif
+
+LAPACK_LIBS ?=
+
+###########################
+
+MODDIROPT ?= -module $(BUILDDIR)
+OBJDIR    ?= $(BUILDDIR)
+
+LD     = $(FC)
+LFLAGS = $(FFLAGS)
+
+MAKE    = make
+INSTALL = cp -u
+AR      = ar
+ARFLAGS = r
+RANLIB  = ranlib
+JOBSUB  = sh
