@@ -40,6 +40,9 @@ FFLAGS = $(FFLAGS_MOIST)
 #FFLAGS = $(FFLAGS_FAST)       # <- ORIGINAL: -Mfprelaxed here BREAKS moist Kessler
 #FFLAGS = $(FFLAGS_DEBUG)
 
+# Enable the supercell (DCMIP2016-13) init, which needs LAPACK (DGESVD/DGEMM).
+FFLAGS += -D_MATHLIB
+
 CFLAGS_FAST  = -fast
 CFLAGS_DEBUG = -O0
 
@@ -64,7 +67,8 @@ ifeq ($(ENABLE_NETCDF),T)
 	NETCDF_LIBS ?= $(shell nf-config --flibs) $(shell nc-config --libs)
 endif
 
-LAPACK_LIBS ?=
+NVPL_LIBDIR ?= /work/opt/local/aarch64/cores/nvidia/25.9/Linux_aarch64/25.9/math_libs/nvpl/lib
+LAPACK_LIBS ?= -L$(NVPL_LIBDIR) -lnvpl_lapack_lp64_seq -lnvpl_blas_lp64_seq -Wl,-rpath,$(NVPL_LIBDIR)
 
 ###########################
 
